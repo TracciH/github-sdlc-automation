@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
-import { COMPANIES } from '../../config/companies';
 import { buildComparisonData } from '../../domain/metrics';
 import { tickFormatter } from '../../domain/timeWindows';
 import type { TimeWindow } from '../../domain/types';
-import { useHistories } from '../../hooks/useMarketData';
+import type { AsyncState } from '../../hooks/useAsync';
+import type { HistoriesResult } from '../../hooks/useMarketData';
 import { ChartCard } from '../charts/ChartCard';
 import { LazyComparisonChart } from '../charts/LazyComparisonChart';
 
@@ -13,11 +13,15 @@ const TITLES: Record<TimeWindow, string> = {
   '1Q': 'Last quarter — relative movement',
 };
 
-const SYMBOLS = COMPANIES.map((c) => c.symbol);
+interface ComparisonPanelProps {
+  window: TimeWindow;
+  /** History for the tracked companies, loaded once by the page and shared with other panels. */
+  histories: AsyncState<HistoriesResult> & { retry: () => void };
+}
 
-/** Loads history for all tracked companies and renders one rebased comparison chart. */
-export function ComparisonPanel({ window }: { window: TimeWindow }) {
-  const { data, error, loading, retry } = useHistories(SYMBOLS, window);
+/** Renders one rebased comparison chart of the tracked companies. */
+export function ComparisonPanel({ window, histories }: ComparisonPanelProps) {
+  const { data, error, loading, retry } = histories;
 
   const chartData = useMemo(() => (data ? buildComparisonData(data.series) : []), [data]);
   const chartSymbols = useMemo(() => (data ? data.series.map((s) => s.symbol) : []), [data]);
