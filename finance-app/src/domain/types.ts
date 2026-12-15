@@ -24,3 +24,11 @@ export interface Series {
   window: TimeWindow;
   points: PricePoint[];
 }
+
+/** One autocomplete match: a chartable ticker plus a human-readable name. */
+export interface SymbolSuggestion {
+  symbol: string;
+  name: string;
+  /** Exchange display name, when the data source provides one. */
+  exchange?: string;
+}

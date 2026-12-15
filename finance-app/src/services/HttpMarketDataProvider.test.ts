@@ -62,3 +62,41 @@ describe('HttpMarketDataProvider', () => {
     });
   });
 });
+
+describe('HttpMarketDataProvider.searchSymbols', () => {
+  const suggestions = [
+    { symbol: 'AAPL', name: 'Apple Inc.', exchange: 'NASDAQ' },
+    { symbol: 'APLE', name: 'Apple Hospitality REIT' },
+  ];
+
+  it('requests the search endpoint with an encoded query', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => jsonResponse(suggestions));
+    expect(await provider(fetchMock).searchSymbols('at&t corp')).toEqual(suggestions);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/search?q=at%26t%20corp');
+  });
+
+  it('returns an empty list when nothing matches', async () => {
+    expect(await provider(async () => jsonResponse([])).searchSymbols('zzzz')).toEqual([]);
+  });
+
+  it('rejects responses with an unexpected shape', async () => {
+    await expect(
+      provider(async () => jsonResponse([{ symbol: 'AAPL' }])).searchSymbols('apple'),
+    ).rejects.toMatchObject({ code: 'UPSTREAM_UNAVAILABLE' });
+    await expect(provider(async () => jsonResponse({ quotes: [] })).searchSymbols('apple')).rejects.toMatchObject({
+      code: 'UPSTREAM_UNAVAILABLE',
+    });
+  });
+
+  it('maps API error codes to FinanceError', async () => {
+    const fetchMock = async () => jsonResponse({ error: { code: 'RATE_LIMITED', message: 'Too many requests' } }, 429);
+    await expect(provider(fetchMock).searchSymbols('apple')).rejects.toMatchObject({ code: 'RATE_LIMITED' });
+  });
+
+  it('maps network failures to NETWORK', async () => {
+    const fetchMock = async () => {
+      throw new TypeError('Failed to fetch');
+    };
+    await expect(provider(fetchMock).searchSymbols('apple')).rejects.toMatchObject({ code: 'NETWORK' });
+  });
+});

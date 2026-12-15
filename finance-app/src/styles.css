@@ -145,7 +145,68 @@ body {
   padding: 6px 10px;
   border: 1px solid #c9ced6;
   border-radius: 6px;
-  text-transform: uppercase;
+}
+
+.symbol-combobox {
+  position: relative;
+}
+
+.symbol-combobox input {
+  width: 280px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.suggestion-list {
+  position: absolute;
+  z-index: 10;
+  top: 100%;
+  left: 0;
+  min-width: 100%;
+  width: max-content;
+  max-width: 420px;
+  margin: 4px 0 0;
+  padding: 4px 0;
+  list-style: none;
+  background: #ffffff;
+  border: 1px solid #c9ced6;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.suggestion {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 10px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.suggestion--active,
+.suggestion:hover {
+  background: #edf5ff;
+}
+
+.suggestion-symbol {
+  min-width: 48px;
+  font-weight: 600;
+}
+
+.suggestion-name {
+  flex: 1;
+}
+
+.suggestion-exchange {
+  color: #57606a;
+  font-size: 12px;
+}
+
+.suggest-status {
+  flex-basis: 100%;
+  margin: 0;
+  color: #57606a;
+  font-size: 13px;
 }
 
 .symbol-form input[aria-invalid='true'] {

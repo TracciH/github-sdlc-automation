@@ -1,6 +1,6 @@
 import { FinanceError } from '../src/domain/errors';
-import { normalizePoints, validateSymbol } from '../src/domain/metrics';
-import type { PricePoint, Quote, Series, TimeWindow } from '../src/domain/types';
+import { MAX_SUGGESTIONS, normalizePoints, validateSearchQuery, validateSymbol } from '../src/domain/metrics';
+import type { PricePoint, Quote, Series, SymbolSuggestion, TimeWindow } from '../src/domain/types';
 import type { MarketDataProvider } from '../src/services/MarketDataProvider';
 
 /** The small slice of yahoo-finance2 this app uses; lets tests inject a fake. */
@@ -15,7 +15,22 @@ export interface YahooClient {
     symbol: string,
     options: { period1: Date; period2: Date; interval: '5m' | '30m' | '1d'; includePrePost: boolean },
   ): Promise<{ quotes: Array<{ date: Date; close: number | null }> }>;
+  search(
+    query: string,
+    options: { quotesCount: number },
+  ): Promise<{
+    quotes: Array<{
+      symbol?: string;
+      shortname?: string;
+      longname?: string;
+      exchDisp?: string;
+      quoteType?: string;
+    }>;
+  }>;
 }
+
+/** Instrument types the dashboard can chart as a company. */
+const SEARCHABLE_TYPES: readonly string[] = ['EQUITY', 'ETF'];
 
 const HOUR = 60 * 60_000;
 const DAY = 24 * HOUR;
@@ -98,6 +113,32 @@ export class YahooMarketDataProvider implements MarketDataProvider {
       }
       if (points.length === 0) throw new FinanceError('NO_DATA', 'No history available');
       return { symbol: valid, window, points };
+    } catch (error) {
+      throw mapUpstreamError(error);
+    }
+  }
+
+  async searchSymbols(query: string): Promise<SymbolSuggestion[]> {
+    const valid = validateSearchQuery(query);
+    try {
+      const result = await withTimeout(this.client.search(valid, { quotesCount: MAX_SUGGESTIONS * 2 }), this.timeoutMs);
+      const suggestions: SymbolSuggestion[] = [];
+      for (const q of result.quotes) {
+        const symbol = typeof q.symbol === 'string' ? q.symbol.toUpperCase() : '';
+        if (!q.quoteType || !SEARCHABLE_TYPES.includes(q.quoteType)) continue;
+        try {
+          validateSymbol(symbol);
+        } catch {
+          continue; // not a ticker this app can chart
+        }
+        suggestions.push({
+          symbol,
+          name: q.longname ?? q.shortname ?? symbol,
+          ...(q.exchDisp ? { exchange: q.exchDisp } : {}),
+        });
+        if (suggestions.length === MAX_SUGGESTIONS) break;
+      }
+      return suggestions;
     } catch (error) {
       throw mapUpstreamError(error);
     }

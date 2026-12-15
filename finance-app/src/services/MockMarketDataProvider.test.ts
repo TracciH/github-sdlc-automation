@@ -33,3 +33,34 @@ describe('MockMarketDataProvider', () => {
     await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
   });
 });
+
+describe('MockMarketDataProvider.searchSymbols', () => {
+  const provider = new MockMarketDataProvider(0);
+
+  it('matches a ticker prefix', async () => {
+    const result = await provider.searchSymbols('aap');
+    expect(result.map((s) => s.symbol)).toEqual(['AAPL']);
+  });
+
+  it('matches part of a company name, case-insensitively', async () => {
+    const result = await provider.searchSymbols('MICRO');
+    expect(result[0]).toMatchObject({ symbol: 'MSFT', name: 'Microsoft Corporation' });
+  });
+
+  it('returns an empty list when nothing matches', async () => {
+    expect(await provider.searchSymbols('zzzzzz')).toEqual([]);
+  });
+
+  it('rejects unusable queries', async () => {
+    await expect(provider.searchSymbols('a')).rejects.toBeInstanceOf(FinanceError);
+    await expect(provider.searchSymbols('<x>')).rejects.toBeInstanceOf(FinanceError);
+  });
+
+  it('aborts when the signal is aborted', async () => {
+    const slow = new MockMarketDataProvider(1000);
+    const controller = new AbortController();
+    const pending = slow.searchSymbols('apple', controller.signal);
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+  });
+});

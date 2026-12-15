@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FinanceError } from '../src/domain/errors';
-import type { Quote, Series } from '../src/domain/types';
+import type { Quote, Series, SymbolSuggestion } from '../src/domain/types';
 import type { MarketDataProvider } from '../src/services/MarketDataProvider';
 import { CachingMarketDataProvider, DEFAULT_TTLS } from './cachingProvider';
 import { TtlCache } from './cache';
@@ -8,9 +8,10 @@ import { createRateLimiter } from './rateLimit';
 
 const quote: Quote = { symbol: 'IBM', price: 1, change: 0, changePercent: 0, currency: 'USD' };
 const series: Series = { symbol: 'IBM', window: '7D', points: [{ timestamp: 1, close: 1 }] };
+const suggestions: SymbolSuggestion[] = [{ symbol: 'AAPL', name: 'Apple Inc.', exchange: 'NASDAQ' }];
 
 function countingProvider(options: { failAfter?: number } = {}) {
-  const calls = { quote: 0, history: 0 };
+  const calls = { quote: 0, history: 0, search: 0 };
   const provider: MarketDataProvider = {
     async getQuote() {
       calls.quote++;
@@ -22,6 +23,13 @@ function countingProvider(options: { failAfter?: number } = {}) {
     async getHistory() {
       calls.history++;
       return series;
+    },
+    async searchSymbols() {
+      calls.search++;
+      if (options.failAfter !== undefined && calls.search > options.failAfter) {
+        throw new FinanceError('UPSTREAM_UNAVAILABLE', 'down');
+      }
+      return suggestions;
     },
   };
   return { provider, calls };
@@ -72,6 +80,24 @@ describe('CachingMarketDataProvider', () => {
     const { provider } = countingProvider({ failAfter: 0 });
     const cached = new CachingMarketDataProvider(provider);
     await expect(cached.getQuote('IBM')).rejects.toBeInstanceOf(FinanceError);
+  });
+
+  it('caches searches regardless of case and spacing', async () => {
+    const { provider, calls } = countingProvider();
+    const cached = new CachingMarketDataProvider(provider, DEFAULT_TTLS, () => 0);
+    await cached.searchSymbols('Apple Inc');
+    await cached.searchSymbols('  apple   inc ');
+    expect(calls.search).toBe(1);
+  });
+
+  it('serves a stale search when upstream fails after the TTL', async () => {
+    let time = 0;
+    const { provider, calls } = countingProvider({ failAfter: 1 });
+    const cached = new CachingMarketDataProvider(provider, DEFAULT_TTLS, () => time);
+    expect(await cached.searchSymbols('apple')).toEqual(suggestions);
+    time = DEFAULT_TTLS.search + 1;
+    expect(await cached.searchSymbols('apple')).toEqual(suggestions);
+    expect(calls.search).toBe(2);
   });
 });
 

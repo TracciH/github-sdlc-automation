@@ -1,6 +1,6 @@
 import { FinanceError } from '../domain/errors';
-import { validateSymbol } from '../domain/metrics';
-import type { PricePoint, Quote, Series, TimeWindow } from '../domain/types';
+import { MAX_SUGGESTIONS, validateSearchQuery, validateSymbol } from '../domain/metrics';
+import type { PricePoint, Quote, Series, SymbolSuggestion, TimeWindow } from '../domain/types';
 import type { MarketDataProvider } from './MarketDataProvider';
 
 const POINTS: Record<TimeWindow, { count: number; stepMs: number }> = {
@@ -16,6 +16,20 @@ const BASE_PRICE: Record<string, number> = {
   SAP: 260,
   CRM: 300,
 };
+
+/** A small fixed catalogue so autocomplete works offline (demo data only). */
+const CATALOGUE: readonly SymbolSuggestion[] = [
+  { symbol: 'IBM', name: 'International Business Machines Corporation', exchange: 'NYSE' },
+  { symbol: 'MSFT', name: 'Microsoft Corporation', exchange: 'NASDAQ' },
+  { symbol: 'ORCL', name: 'Oracle Corporation', exchange: 'NYSE' },
+  { symbol: 'SAP', name: 'SAP SE', exchange: 'NYSE' },
+  { symbol: 'CRM', name: 'Salesforce, Inc.', exchange: 'NYSE' },
+  { symbol: 'AAPL', name: 'Apple Inc.', exchange: 'NASDAQ' },
+  { symbol: 'AMZN', name: 'Amazon.com, Inc.', exchange: 'NASDAQ' },
+  { symbol: 'GOOGL', name: 'Alphabet Inc.', exchange: 'NASDAQ' },
+  { symbol: 'NVDA', name: 'NVIDIA Corporation', exchange: 'NASDAQ' },
+  { symbol: 'TSLA', name: 'Tesla, Inc.', exchange: 'NASDAQ' },
+];
 
 /** Deterministic string hash so the same symbol always yields the same demo data. */
 function hash(text: string): number {
@@ -80,5 +94,13 @@ export class MockMarketDataProvider implements MarketDataProvider {
     const valid = validateSymbol(symbol);
     await this.delay(signal);
     return { symbol: valid, window, points: generatePoints(valid, window) };
+  }
+
+  async searchSymbols(query: string, signal?: AbortSignal): Promise<SymbolSuggestion[]> {
+    const text = validateSearchQuery(query).toLowerCase();
+    await this.delay(signal);
+    return CATALOGUE.filter(
+      (entry) => entry.symbol.toLowerCase().startsWith(text) || entry.name.toLowerCase().includes(text),
+    ).slice(0, MAX_SUGGESTIONS);
   }
 }

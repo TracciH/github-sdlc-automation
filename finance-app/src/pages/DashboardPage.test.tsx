@@ -52,6 +52,7 @@ describe('DashboardPage', () => {
     let fail = true;
     const flaky: MarketDataProvider = {
       getQuote: (symbol, signal) => working.getQuote(symbol, signal),
+      searchSymbols: (query, signal) => working.searchSymbols(query, signal),
       getHistory: (symbol, window, signal) =>
         fail
           ? Promise.reject(new FinanceError('UPSTREAM_UNAVAILABLE', 'down'))
@@ -75,6 +76,7 @@ describe('DashboardPage', () => {
     const working = new MockMarketDataProvider(0);
     const partial: MarketDataProvider = {
       getQuote: (symbol, signal) => working.getQuote(symbol, signal),
+      searchSymbols: (query, signal) => working.searchSymbols(query, signal),
       getHistory: (symbol, window, signal) =>
         symbol === 'ORCL'
           ? Promise.reject(new FinanceError('UPSTREAM_UNAVAILABLE', 'down'))
@@ -96,6 +98,7 @@ describe('DashboardPage', () => {
     renderPage({
       getQuote: live.getQuote.bind(live),
       getHistory: live.getHistory.bind(live),
+      searchSymbols: live.searchSymbols.bind(live),
     });
     expect(screen.queryByText('Demo data')).not.toBeInTheDocument();
     await screen.findByTestId('chart');
@@ -111,6 +114,7 @@ describe('DashboardPage: user-selected company chart', () => {
     const provider: MarketDataProvider = {
       getQuote: (symbol, signal) => working.getQuote(symbol, signal),
       getHistory,
+      searchSymbols: (query, signal) => working.searchSymbols(query, signal),
       ...overrides,
     };
     return { provider, getHistory };
@@ -232,6 +236,37 @@ describe('DashboardPage: user-selected company chart', () => {
     await user.click(screen.getByRole('button', { name: 'Clear' }));
     expect(screen.queryByRole('region', { name: 'NVDA price' })).not.toBeInTheDocument();
   });
+
+  it('charts a company picked from the autocomplete suggestions in the current window', async () => {
+    const user = userEvent.setup();
+    const { provider, getHistory } = spyProvider();
+    renderPage(provider);
+
+    await user.type(screen.getByRole('combobox', { name: 'Ticker symbol' }), 'nvidia');
+    await user.click(await screen.findByRole('option', { name: /NVIDIA Corporation/ }));
+
+    const panel = await screen.findByRole('region', { name: 'NVDA price' });
+    expect(await within(panel).findByTestId('chart')).toHaveAttribute('data-symbols', 'NVDA');
+    expect(getHistory).toHaveBeenCalledWith('NVDA', '1D', expect.anything());
+    // Existing dashboards are unchanged.
+    expect(screen.getByRole('region', { name: /Current day — relative movement/ })).toBeInTheDocument();
+    expect(await screen.findByRole('table', { name: /ranked by percent change/ })).toBeInTheDocument();
+  });
+
+  it('keeps the dashboard working when suggestions fail', async () => {
+    const user = userEvent.setup();
+    const { provider } = spyProvider({
+      searchSymbols: () => Promise.reject(new FinanceError('UPSTREAM_UNAVAILABLE', 'down')),
+    });
+    renderPage(provider);
+
+    await user.type(screen.getByRole('combobox', { name: 'Ticker symbol' }), 'aapl');
+    expect(await screen.findByText(/Suggestions are unavailable/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show chart' }));
+
+    expect(await screen.findByRole('region', { name: 'AAPL price' })).toBeInTheDocument();
+    expect(await screen.findByRole('article', { name: 'IBM summary' })).toBeInTheDocument();
+  });
 });
 
 describe('DashboardPage: performance ranking', () => {
@@ -242,6 +277,7 @@ describe('DashboardPage: performance ranking', () => {
     const working = new MockMarketDataProvider(0);
     return {
       getQuote: (symbol, signal) => working.getQuote(symbol, signal),
+      searchSymbols: (query, signal) => working.searchSymbols(query, signal),
       getHistory: (symbol, window) => {
         if (failing.includes(symbol)) {
           return Promise.reject(new FinanceError('UPSTREAM_UNAVAILABLE', 'down'));
@@ -329,6 +365,7 @@ describe('DashboardPage: performance ranking', () => {
     const never: MarketDataProvider = {
       getQuote: () => new Promise(() => undefined),
       getHistory: () => new Promise(() => undefined),
+      searchSymbols: () => new Promise(() => undefined),
     };
     renderPage(never);
 
@@ -342,6 +379,7 @@ describe('DashboardPage: performance ranking', () => {
     let fail = true;
     renderPage({
       getQuote: working.getQuote.bind(working),
+      searchSymbols: working.searchSymbols.bind(working),
       getHistory: (symbol, window, signal) =>
         fail ? Promise.reject(new FinanceError('UPSTREAM_UNAVAILABLE', 'down')) : working.getHistory(symbol, window, signal),
     });
