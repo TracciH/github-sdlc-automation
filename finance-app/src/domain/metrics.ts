@@ -32,6 +32,11 @@ export interface ComparisonRow {
   [symbol: string]: number;
 }
 
+/** Chart rows holding the raw closing price of a single series. */
+export function buildPriceData(series: Series): ComparisonRow[] {
+  return normalizePoints(series.points).map((p) => ({ timestamp: p.timestamp, [series.symbol]: p.close }));
+}
+
 /**
  * Rebases each series to 100 at its first point and merges them by timestamp so
  * companies with very different prices can share one chart axis.

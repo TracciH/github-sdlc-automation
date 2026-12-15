@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FinanceError } from './errors';
-import { buildComparisonData, normalizePoints, percentChange, validateSymbol } from './metrics';
+import { buildComparisonData, buildPriceData, normalizePoints, percentChange, validateSymbol } from './metrics';
 
 describe('validateSymbol', () => {
   it('uppercases and trims valid symbols', () => {
@@ -77,5 +77,23 @@ describe('buildComparisonData', () => {
       { symbol: 'OK', window: '1D', points: [{ timestamp: 1, close: 10 }] },
     ]);
     expect(rows).toEqual([{ timestamp: 1, OK: 100 }]);
+  });
+});
+
+describe('buildPriceData', () => {
+  it('keeps raw closing prices, sorted, keyed by symbol', () => {
+    const rows = buildPriceData({
+      symbol: 'AAPL',
+      window: '7D',
+      points: [
+        { timestamp: 2, close: 201.5 },
+        { timestamp: 1, close: 200 },
+        { timestamp: 3, close: Number.NaN },
+      ],
+    });
+    expect(rows).toEqual([
+      { timestamp: 1, AAPL: 200 },
+      { timestamp: 2, AAPL: 201.5 },
+    ]);
   });
 });
