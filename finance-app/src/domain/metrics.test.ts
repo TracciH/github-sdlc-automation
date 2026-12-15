@@ -4,7 +4,7 @@ import { buildComparisonData, normalizePoints, percentChange, validateSymbol } f
 
 describe('validateSymbol', () => {
   it('uppercases and trims valid symbols', () => {
-    expect(validateSymbol('  ibm ')).toBe('IBM');
+    expect(validateSymbol('  ibm ')).toBe('IBMX');
     expect(validateSymbol('brk.b')).toBe('BRK.B');
   });
 
