@@ -10,10 +10,15 @@ export function windowLabel(window: TimeWindow): string {
   return TIME_WINDOWS.find((w) => w.id === window)?.label ?? window;
 }
 
-/** X-axis tick formatter: time of day for the current day, calendar date otherwise. */
+const TICK_OPTIONS: Record<TimeWindow, Intl.DateTimeFormatOptions> = {
+  '1D': { hour: '2-digit', minute: '2-digit' },
+  // 7D data is intraday (several points per day), so the date alone would repeat.
+  '7D': { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' },
+  '1Q': { month: 'short', day: 'numeric' },
+};
+
+/** X-axis tick formatter: time for the current day, date and time for 7 days, date for the quarter. */
 export function tickFormatter(window: TimeWindow): (timestamp: number) => string {
-  const options: Intl.DateTimeFormatOptions =
-    window === '1D' ? { hour: '2-digit', minute: '2-digit' } : { month: 'short', day: 'numeric' };
-  const format = new Intl.DateTimeFormat(undefined, options);
+  const format = new Intl.DateTimeFormat(undefined, TICK_OPTIONS[window]);
   return (timestamp) => format.format(timestamp);
 }
