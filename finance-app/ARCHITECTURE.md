@@ -111,6 +111,18 @@ Implemented from `docs/pr-feature-request-example.md` without changing the exist
 - No server change: `/api/history` already accepts any valid symbol. Unknown symbols return
   `INVALID_SYMBOL`, which the panel shows as "That ticker symbol is not valid."
 
+### Feature: performance ranking table
+Implemented from issue #4 without any server or provider change:
+- `rankByPercentChange` (in `domain/metrics.ts`) is pure: highest change first, ties keep the
+  configured company order, and companies with no usable data go last with `rank: null`
+  (never treated as 0%). `formatPercentChange` renders signed text and never `-0.00%`.
+- `DashboardPage` makes one `useHistories(COMPANY_SYMBOLS, window)` call and passes the result as a
+  `histories` prop to both `ComparisonPanel` and `RankingTable`. The chart and the table therefore
+  always agree, and data is requested once per window. Neither panel loads data itself.
+- `RankingTable` is built on `ChartCard`, so loading, error and Retry states are shared. A company
+  that failed to load stays in the table as "Unavailable". IBM is highlighted via `PRIMARY_SYMBOL`.
+- Direction is shown with ▲/▼ and +/- signs as well as colour.
+
 ## Security notes
 
 - The API server binds to `127.0.0.1` only. Do not change this to `0.0.0.0`.

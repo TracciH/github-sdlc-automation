@@ -10,3 +10,8 @@ export const COMPANIES: readonly Company[] = [
 ];
 
 export const MAX_COMPANIES = 5;
+
+/** The company the dashboard is about; highlighted wherever companies are compared. */
+export const PRIMARY_SYMBOL = 'IBM';
+
+export const COMPANY_SYMBOLS: readonly string[] = COMPANIES.map((c) => c.symbol);

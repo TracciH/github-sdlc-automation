@@ -59,14 +59,16 @@ describe('DashboardPage', () => {
     };
     renderPage(flaky);
 
-    const alert = await screen.findByText('Market data is temporarily unavailable.');
-    expect(alert).toBeInTheDocument();
+    // The comparison chart and the ranking table share one load, so both show the error.
+    const chartPanel = await screen.findByRole('region', { name: /relative movement/ });
+    expect(await within(chartPanel).findByText('Market data is temporarily unavailable.')).toBeInTheDocument();
 
     fail = false;
-    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await user.click(within(chartPanel).getByRole('button', { name: 'Retry' }));
 
     await waitFor(() => expect(screen.getByTestId('chart')).toBeInTheDocument());
     expect(screen.queryByText('Market data is temporarily unavailable.')).not.toBeInTheDocument();
+    expect(await screen.findByRole('table', { name: /ranked by percent change/ })).toBeInTheDocument();
   });
 
   it('still charts the companies that loaded when one fails', async () => {
@@ -229,5 +231,140 @@ describe('DashboardPage: user-selected company chart', () => {
 
     await user.click(screen.getByRole('button', { name: 'Clear' }));
     expect(screen.queryByRole('region', { name: 'NVDA price' })).not.toBeInTheDocument();
+  });
+});
+
+describe('DashboardPage: performance ranking', () => {
+  type Changes = Record<string, Partial<Record<'1D' | '7D' | '1Q', number>>>;
+
+  /** Provider whose history for each symbol/window starts at 100 and ends at 100 + change. */
+  function rankingProvider(changes: Changes, failing: readonly string[] = []): MarketDataProvider {
+    const working = new MockMarketDataProvider(0);
+    return {
+      getQuote: (symbol, signal) => working.getQuote(symbol, signal),
+      getHistory: (symbol, window) => {
+        if (failing.includes(symbol)) {
+          return Promise.reject(new FinanceError('UPSTREAM_UNAVAILABLE', 'down'));
+        }
+        const change = changes[symbol]?.[window] ?? 0;
+        return Promise.resolve({
+          symbol,
+          window,
+          points: [
+            { timestamp: 1_000, close: 100 },
+            { timestamp: 2_000, close: 100 + change },
+          ],
+        });
+      },
+    };
+  }
+
+  const CHANGES: Changes = {
+    IBM: { '1D': 1, '7D': -4 },
+    MSFT: { '1D': 5, '7D': 2 },
+    ORCL: { '1D': -2, '7D': 3 },
+    SAP: { '1D': 3, '7D': -1 },
+    CRM: { '1D': 0, '7D': 1 },
+  };
+
+  async function rankingRows() {
+    const table = await screen.findByRole('table', { name: /ranked by percent change/ });
+    return within(table).getAllByRole('row').slice(1);
+  }
+
+  it('orders companies from best to worst percent change', async () => {
+    renderPage(rankingProvider(CHANGES));
+
+    const rows = await rankingRows();
+
+    expect(rows.map((r) => within(r).getAllByRole('cell')[0]?.textContent)).toEqual(['1', '2', '3', '4', '5']);
+    expect(rows.map((r) => within(r).getByRole('rowheader').textContent)).toEqual([
+      expect.stringContaining('MSFT'),
+      expect.stringContaining('SAP'),
+      expect.stringContaining('IBM'),
+      expect.stringContaining('CRM'),
+      expect.stringContaining('ORCL'),
+    ]);
+  });
+
+  it('shows signed changes with text, not only colour', async () => {
+    renderPage(rankingProvider(CHANGES));
+
+    const rows = await rankingRows();
+
+    expect(rows[0]).toHaveTextContent('+5.00%');
+    expect(rows[3]).toHaveTextContent('0.00%');
+    expect(rows[3]).not.toHaveTextContent('+0.00%');
+    expect(rows[4]).toHaveTextContent('-2.00%');
+    expect(rows[0]).toHaveTextContent('▲');
+    expect(rows[4]).toHaveTextContent('▼');
+  });
+
+  it('highlights IBM in the ranking', async () => {
+    renderPage(rankingProvider(CHANGES));
+
+    const rows = await rankingRows();
+
+    expect(rows[2]).toHaveClass('ranking-row--primary');
+    expect(rows[2]).toHaveTextContent('(highlighted)');
+    expect(rows.filter((r) => r.classList.contains('ranking-row--primary'))).toHaveLength(1);
+  });
+
+  it('re-ranks when the time window changes', async () => {
+    const user = userEvent.setup();
+    renderPage(rankingProvider(CHANGES));
+    await rankingRows();
+
+    await user.click(screen.getByRole('tab', { name: 'Last 7 days' }));
+
+    await waitFor(async () => {
+      const rows = await rankingRows();
+      expect(within(rows[0]!).getByRole('rowheader')).toHaveTextContent('ORCL');
+      expect(within(rows[4]!).getByRole('rowheader')).toHaveTextContent('IBM');
+    });
+    expect(screen.getByRole('region', { name: 'Performance ranking' })).toHaveTextContent('Last 7 days, best to worst');
+  });
+
+  it('shows a loading state while data is retrieved', () => {
+    const never: MarketDataProvider = {
+      getQuote: () => new Promise(() => undefined),
+      getHistory: () => new Promise(() => undefined),
+    };
+    renderPage(never);
+
+    const panel = screen.getByRole('region', { name: 'Performance ranking' });
+    expect(within(panel).getByRole('status')).toHaveTextContent('Loading');
+  });
+
+  it('shows an error with Retry when every company fails, then recovers', async () => {
+    const user = userEvent.setup();
+    const working = rankingProvider(CHANGES);
+    let fail = true;
+    renderPage({
+      getQuote: working.getQuote.bind(working),
+      getHistory: (symbol, window, signal) =>
+        fail ? Promise.reject(new FinanceError('UPSTREAM_UNAVAILABLE', 'down')) : working.getHistory(symbol, window, signal),
+    });
+
+    const panel = await screen.findByRole('region', { name: 'Performance ranking' });
+    expect(await within(panel).findByText('Market data is temporarily unavailable.')).toBeInTheDocument();
+
+    fail = false;
+    await user.click(within(panel).getByRole('button', { name: 'Retry' }));
+
+    expect(await within(panel).findByRole('table')).toBeInTheDocument();
+  });
+
+  it('ranks the companies that loaded and marks the failed one as unavailable', async () => {
+    renderPage(rankingProvider(CHANGES, ['MSFT']));
+
+    const rows = await rankingRows();
+
+    expect(rows).toHaveLength(5);
+    expect(within(rows[0]!).getByRole('rowheader')).toHaveTextContent('SAP');
+    const last = rows[4]!;
+    expect(within(last).getByRole('rowheader')).toHaveTextContent('MSFT');
+    expect(last).toHaveTextContent('Unavailable');
+    expect(within(last).getAllByRole('cell')[0]).toHaveTextContent('—');
   });
 });

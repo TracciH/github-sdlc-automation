@@ -1,5 +1,5 @@
 import { FinanceError } from './errors';
-import type { PricePoint, Series } from './types';
+import type { Company, PricePoint, Series } from './types';
 
 const SYMBOL_PATTERN = /^[A-Z0-9.\-^=]{1,12}$/;
 
@@ -25,6 +25,48 @@ export function percentChange(points: PricePoint[]): number | null {
   const last = points[points.length - 1];
   if (!first || !last || first.close === 0) return null;
   return ((last.close - first.close) / first.close) * 100;
+}
+
+export interface RankedCompany extends Company {
+  /** Percent change over the window, or null when it cannot be calculated. */
+  changePercent: number | null;
+  /** 1-based position, or null for companies with no usable data. */
+  rank: number | null;
+}
+
+/**
+ * Ranks companies by percent change, highest first. Companies with no series or no
+ * calculable change are listed last with a null rank (never treated as 0%). Ties keep
+ * the order of `companies`, so the result is stable.
+ */
+export function rankByPercentChange(companies: readonly Company[], series: readonly Series[]): RankedCompany[] {
+  const bySymbol = new Map(series.map((s) => [s.symbol, s]));
+  const scored = companies.map((company, index) => {
+    const s = bySymbol.get(company.symbol);
+    return { company, index, changePercent: s ? percentChange(normalizePoints(s.points)) : null };
+  });
+
+  scored.sort((a, b) => {
+    if (a.changePercent === null || b.changePercent === null) {
+      if (a.changePercent === b.changePercent) return a.index - b.index;
+      return a.changePercent === null ? 1 : -1;
+    }
+    return b.changePercent - a.changePercent || a.index - b.index;
+  });
+
+  let rank = 0;
+  return scored.map(({ company, changePercent }) => ({
+    ...company,
+    changePercent,
+    rank: changePercent === null ? null : ++rank,
+  }));
+}
+
+/** Signed percent text such as "+1.25%". Values that round to zero show "0.00%" (never "-0.00%"). */
+export function formatPercentChange(value: number): string {
+  const text = Math.abs(value).toFixed(2);
+  if (Number(text) === 0) return '0.00%';
+  return `${value > 0 ? '+' : '-'}${text}%`;
 }
 
 export interface ComparisonRow {
