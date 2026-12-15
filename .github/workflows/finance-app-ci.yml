@@ -1,0 +1,73 @@
+name: Finance App CI
+
+on:
+  push:
+    branches:
+      - main
+      - 'feature/**'
+      - 'fix/**'
+      - 'bob/**'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: finance-app
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: finance-app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+
+  bob-feature-flow:
+    name: Bob-assisted feature workflow guidance
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Explain Bob collaboration workflow
+        run: |
+          echo "This workflow validates the repository and documents the expected Bob collaboration flow."
+          echo "Example flow:"
+          echo "1. A PR is opened with a feature request."
+          echo "2. Bob analyzes the branch diff and request context."
+          echo "3. Bob implements the requested feature locally."
+          echo "4. Bob runs tests and build commands."
+          echo "5. Bob pushes updates back to the branch for review."
+          echo "6. A maintainer or external automation merges/closes the PR."

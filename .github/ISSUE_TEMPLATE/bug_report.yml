@@ -1,0 +1,33 @@
+name: Bug report
+description: Report something that is not working
+title: "fix: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Data source
+      options:
+        - Live Yahoo proxy (npm run dev:api)
+        - Demo data (npm run dev:mock)
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console or server log output
+      description: Do not paste secrets or personal data.
+      render: text

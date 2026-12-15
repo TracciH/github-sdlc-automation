@@ -1,0 +1,36 @@
+name: Feature request
+description: Propose an enhancement to the finance dashboard
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: request
+    attributes:
+      label: Business request
+      description: What do users need, and why?
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected behavior
+      description: Describe what the user sees and does.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: One checkbox per testable outcome. Each item should map to a test.
+      placeholder: |
+        - [ ] The user can ...
+        - [ ] Invalid input shows a clear message
+        - [ ] Existing dashboards are unchanged
+        - [ ] Tests cover the new behavior
+    validations:
+      required: true
+  - type: textarea
+    id: areas
+    attributes:
+      label: Likely code areas (optional)
+      description: See finance-app/ARCHITECTURE.md for the folder map.

@@ -1,0 +1,125 @@
+:root {
+  font-family: -apple-system, 'Segoe UI', system-ui, sans-serif;
+  color: #1f2328;
+  background: #f7f8fa;
+  line-height: 1.5;
+}
+
+body {
+  margin: 0;
+}
+
+.page {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+
+.lead {
+  color: #57606a;
+  margin-top: 0;
+}
+
+.tabs {
+  display: flex;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.tab {
+  padding: 8px 14px;
+  border: 1px solid #e5e7eb;
+  background: #fff;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.tab--active {
+  border-color: #0f62fe;
+  color: #0f62fe;
+  font-weight: 600;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.summary-card,
+.card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 12px 16px;
+}
+
+.summary-card h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.symbol {
+  color: #57606a;
+  font-weight: 400;
+}
+
+.price {
+  font-size: 22px;
+  font-weight: 600;
+  margin: 8px 0 0;
+}
+
+.delta {
+  margin: 0;
+}
+
+.delta--up {
+  color: #198038;
+}
+
+.delta--down {
+  color: #da1e28;
+}
+
+.card-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.card-header h2 {
+  font-size: 16px;
+  margin: 0 0 8px;
+}
+
+.card-subtitle {
+  color: #57606a;
+  font-size: 12px;
+}
+
+.card-state {
+  padding: 48px 0;
+  text-align: center;
+  color: #57606a;
+}
+
+.card-state--error {
+  color: #da1e28;
+}
+
+.badge {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border: 1px solid #b28600;
+  border-radius: 10px;
+  color: #b28600;
+  font-size: 12px;
+}
+
+.partial-warning {
+  margin: 0 0 8px;
+  color: #b28600;
+  font-size: 13px;
+}

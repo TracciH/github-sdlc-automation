@@ -1,0 +1,4 @@
+# Code owners are requested for review automatically on matching PRs.
+# Enable "Require review from Code Owners" in branch protection to enforce it.
+/finance-app/server/   @TracciH
+/.github/              @TracciH
