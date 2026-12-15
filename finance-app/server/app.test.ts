@@ -24,6 +24,7 @@ async function start(provider: MarketDataProvider, options: AppOptions = {}): Pr
 const okProvider: MarketDataProvider = {
   getQuote: async (symbol) => ({ symbol, price: 10, change: 1, changePercent: 10, currency: 'USD' }),
   getHistory: async (symbol, window) => ({ symbol, window, points: [{ timestamp: 1, close: 2 }] }),
+  searchSymbols: async () => [{ symbol: 'IBM', name: 'International Business Machines', exchange: 'NYSE' }],
 };
 
 describe('API server', () => {
@@ -102,5 +103,77 @@ describe('API server', () => {
       statuses.push((await fetch(`${base}/api/quote?symbol=IBM`)).status);
     }
     expect(statuses).toEqual([200, 200, 429]);
+  });
+});
+
+describe('API server: /api/search', () => {
+  it('returns suggestions for a valid query', async () => {
+    const base = await start(okProvider);
+    const res = await fetch(`${base}/api/search?q=${encodeURIComponent('international bus')}`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual([
+      { symbol: 'IBM', name: 'International Business Machines', exchange: 'NYSE' },
+    ]);
+  });
+
+  it('passes the normalized query to the provider', async () => {
+    const seen: string[] = [];
+    const base = await start({
+      ...okProvider,
+      searchSymbols: async (query) => {
+        seen.push(query);
+        return [];
+      },
+    });
+    await fetch(`${base}/api/search?q=${encodeURIComponent('  micro   soft ')}`);
+    expect(seen).toEqual(['micro soft']);
+  });
+
+  it.each([
+    '/api/search',
+    '/api/search?q=',
+    '/api/search?q=a',
+    `/api/search?q=${'x'.repeat(41)}`,
+    '/api/search?q=%3Cscript%3E',
+    `/api/search?q=${encodeURIComponent("x'; DROP TABLE users;--")}`,
+  ])('rejects an unusable query with a generic 400 and no upstream call: %s', async (path) => {
+    let called = false;
+    const base = await start({
+      ...okProvider,
+      searchSymbols: async () => {
+        called = true;
+        return [];
+      },
+    });
+    const res = await fetch(`${base}${path}`);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: { code: 'INVALID_SYMBOL', message: 'Invalid request' } });
+    expect(called).toBe(false);
+  });
+
+  it('hides upstream failures behind a generic 502 and logs the detail server-side', async () => {
+    const base = await start({
+      ...okProvider,
+      searchSymbols: async () => {
+        throw new FinanceError('UPSTREAM_UNAVAILABLE', 'secret-internal-host:5432 refused');
+      },
+    });
+    const res = await fetch(`${base}/api/search?q=apple`);
+    const text = await res.text();
+    expect(res.status).toBe(502);
+    expect(text).not.toContain('secret-internal-host');
+    expect(JSON.stringify(logs)).toContain('secret-internal-host');
+  });
+
+  it('is covered by the rate limiter', async () => {
+    const base = await start(okProvider, { rateLimit: { limit: 1, windowMs: 60_000 } });
+    const first = await fetch(`${base}/api/search?q=apple`);
+    const second = await fetch(`${base}/api/search?q=apple`);
+    expect([first.status, second.status]).toEqual([200, 429]);
+  });
+
+  it('rejects non-GET methods', async () => {
+    const base = await start(okProvider);
+    expect((await fetch(`${base}/api/search?q=apple`, { method: 'POST' })).status).toBe(405);
   });
 });

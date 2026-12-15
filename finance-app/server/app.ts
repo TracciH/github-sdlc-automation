@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { FinanceError, type FinanceErrorCode } from '../src/domain/errors';
-import { validateSymbol } from '../src/domain/metrics';
+import { validateSearchQuery, validateSymbol } from '../src/domain/metrics';
 import type { TimeWindow } from '../src/domain/types';
 import type { MarketDataProvider } from '../src/services/MarketDataProvider';
 import { createRateLimiter } from './rateLimit';
@@ -43,6 +43,11 @@ function sendError(res: ServerResponse, code: FinanceErrorCode): void {
 
 async function route(provider: MarketDataProvider, req: IncomingMessage): Promise<unknown> {
   const url = new URL(req.url ?? '/', 'http://localhost');
+
+  if (url.pathname === '/api/search') {
+    return provider.searchSymbols(validateSearchQuery(url.searchParams.get('q') ?? ''));
+  }
+
   const symbol = validateSymbol(url.searchParams.get('symbol') ?? '');
 
   if (url.pathname === '/api/quote') {

@@ -6,6 +6,11 @@ function pickNumber(source: Record<string, unknown>, key: string): number | unde
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
 
+function pickString(source: Record<string, unknown>, key: string): string | undefined {
+  const value = source[key];
+  return typeof value === 'string' ? value : undefined;
+}
+
 /** Adapts the yahoo-finance2 library to the narrow YahooClient interface. */
 export function createYahooClient(): YahooClient {
   const yahoo = new YahooFinance({ suppressNotices: ['yahooSurvey'] });
@@ -21,5 +26,21 @@ export function createYahooClient(): YahooClient {
       };
     },
     chart: (symbol, options) => yahoo.chart(symbol, options),
+    async search(query, options) {
+      const result = await yahoo.search(query, { quotesCount: options.quotesCount, newsCount: 0 });
+      return {
+        quotes: result.quotes.map((entry) => {
+          // The library returns a union of result shapes; read only the fields we need, checked at runtime.
+          const q: Record<string, unknown> = { ...entry };
+          return {
+            symbol: pickString(q, 'symbol'),
+            shortname: pickString(q, 'shortname'),
+            longname: pickString(q, 'longname'),
+            exchDisp: pickString(q, 'exchDisp'),
+            quoteType: pickString(q, 'quoteType'),
+          };
+        }),
+      };
+    },
   };
 }

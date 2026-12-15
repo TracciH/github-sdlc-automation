@@ -12,6 +12,30 @@ export function validateSymbol(input: string): string {
   return symbol;
 }
 
+export const MIN_SEARCH_LENGTH = 2;
+export const MAX_SEARCH_LENGTH = 40;
+export const MAX_SUGGESTIONS = 8;
+
+// Letters (any language), digits, spaces and the punctuation found in company names and tickers.
+const SEARCH_PATTERN = /^[\p{L}\p{N} .,&'\-^=]+$/u;
+
+/**
+ * Allowlist normalization for autocomplete queries: trims, collapses whitespace and checks
+ * length and characters. Returns null when the text is not a usable query.
+ */
+export function normalizeSearchQuery(input: string): string | null {
+  const query = input.trim().replace(/\s+/g, ' ');
+  if (query.length < MIN_SEARCH_LENGTH || query.length > MAX_SEARCH_LENGTH) return null;
+  return SEARCH_PATTERN.test(query) ? query : null;
+}
+
+/** Like normalizeSearchQuery, but throws a FinanceError for unusable input. */
+export function validateSearchQuery(input: string): string {
+  const query = normalizeSearchQuery(input);
+  if (query === null) throw new FinanceError('INVALID_SYMBOL', 'Invalid search query');
+  return query;
+}
+
 /** Drops invalid points and sorts ascending by time. */
 export function normalizePoints(points: PricePoint[]): PricePoint[] {
   return points

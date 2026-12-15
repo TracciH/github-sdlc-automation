@@ -1,5 +1,5 @@
 import { FinanceError, isFinanceErrorCode } from '../domain/errors';
-import type { PricePoint, Quote, Series, TimeWindow } from '../domain/types';
+import type { PricePoint, Quote, Series, SymbolSuggestion, TimeWindow } from '../domain/types';
 import type { MarketDataProvider } from './MarketDataProvider';
 
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -33,6 +33,19 @@ function isSeries(value: unknown): value is Series {
   );
 }
 
+function isSuggestion(value: unknown): value is SymbolSuggestion {
+  return (
+    isRecord(value) &&
+    typeof value.symbol === 'string' &&
+    typeof value.name === 'string' &&
+    (value.exchange === undefined || typeof value.exchange === 'string')
+  );
+}
+
+function isSuggestionList(value: unknown): value is SymbolSuggestion[] {
+  return Array.isArray(value) && value.every(isSuggestion);
+}
+
 /** Browser-side provider that talks to the local proxy in /server. */
 export class HttpMarketDataProvider implements MarketDataProvider {
   constructor(
@@ -50,6 +63,10 @@ export class HttpMarketDataProvider implements MarketDataProvider {
       isSeries,
       signal,
     );
+  }
+
+  searchSymbols(query: string, signal?: AbortSignal): Promise<SymbolSuggestion[]> {
+    return this.get(`/api/search?q=${encodeURIComponent(query)}`, isSuggestionList, signal);
   }
 
   private async get<T>(path: string, guard: (v: unknown) => v is T, signal?: AbortSignal): Promise<T> {

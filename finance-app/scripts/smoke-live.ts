@@ -30,5 +30,20 @@ for (const { symbol } of COMPANIES) {
   }
 }
 
+for (const { query, expected } of [
+  { query: 'international business machines', expected: 'IBM' },
+  { query: 'microsoft', expected: 'MSFT' },
+]) {
+  try {
+    const found = await provider.searchSymbols(query);
+    const hit = found.some((s) => s.symbol === expected);
+    console.log(`search "${query}": ${found.length} result(s), ${expected} ${hit ? 'found' : 'MISSING'}`);
+    if (!hit) failures++;
+  } catch (error) {
+    failures++;
+    console.error(`search "${query}" FAILED:`, error instanceof Error ? error.message : error);
+  }
+}
+
 console.log(failures === 0 ? 'Smoke test passed.' : `Smoke test finished with ${failures} failure(s).`);
 process.exit(failures === 0 ? 0 : 1);

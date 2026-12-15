@@ -1,4 +1,4 @@
-import type { Quote, Series, TimeWindow } from '../domain/types';
+import type { Quote, Series, SymbolSuggestion, TimeWindow } from '../domain/types';
 
 /**
  * Contract between the UI and any market data source.
@@ -9,4 +9,9 @@ export interface MarketDataProvider {
   readonly isDemo?: boolean;
   getQuote(symbol: string, signal?: AbortSignal): Promise<Quote>;
   getHistory(symbol: string, window: TimeWindow, signal?: AbortSignal): Promise<Series>;
+  /**
+   * Companies matching part of a name or ticker, best match first (at most MAX_SUGGESTIONS).
+   * An empty array means "no matches"; failures reject with a FinanceError.
+   */
+  searchSymbols(query: string, signal?: AbortSignal): Promise<SymbolSuggestion[]>;
 }

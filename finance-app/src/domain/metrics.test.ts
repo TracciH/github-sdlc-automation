@@ -5,11 +5,49 @@ import {
   buildPriceData,
   formatPercentChange,
   normalizePoints,
+  normalizeSearchQuery,
   percentChange,
   rankByPercentChange,
+  validateSearchQuery,
   validateSymbol,
 } from './metrics';
 import type { Series } from './types';
+
+describe('normalizeSearchQuery', () => {
+  it('trims and collapses whitespace', () => {
+    expect(normalizeSearchQuery('  international   business ')).toBe('international business');
+  });
+
+  it.each(['Apple Inc.', 'AT&T', "Moody's", 'BRK-B', 'SAP SE', '^GSPC', 'Nestlé', 'ソニー'])(
+    'accepts %j',
+    (value) => {
+      expect(normalizeSearchQuery(value)).toBe(value);
+    },
+  );
+
+  it.each(['', ' ', 'a', ' a ', '<script>', "x'; DROP TABLE t;--", 'a/b', 'a\\b', 'a%20b', 'x'.repeat(41)])(
+    'rejects %j',
+    (value) => {
+      expect(normalizeSearchQuery(value)).toBeNull();
+    },
+  );
+
+  it('accepts the length limits exactly', () => {
+    expect(normalizeSearchQuery('ab')).toBe('ab');
+    expect(normalizeSearchQuery('x'.repeat(40))).toBe('x'.repeat(40));
+  });
+});
+
+describe('validateSearchQuery', () => {
+  it('returns the normalized query', () => {
+    expect(validateSearchQuery(' apple  inc ')).toBe('apple inc');
+  });
+
+  it('throws an INVALID_SYMBOL FinanceError for unusable input', () => {
+    expect(() => validateSearchQuery('<x>')).toThrow(FinanceError);
+    expect(() => validateSearchQuery('a')).toThrow(expect.objectContaining({ code: 'INVALID_SYMBOL' }));
+  });
+});
 
 describe('validateSymbol', () => {
   it('uppercases and trims valid symbols', () => {

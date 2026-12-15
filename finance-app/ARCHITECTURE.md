@@ -65,7 +65,7 @@ Rules:
 
 | Layer | Behaviour |
 |---|---|
-| Input | `validateSymbol` allowlist (`^[A-Z0-9.\-^=]{1,12}$`) runs on the server (authoritative) and in providers |
+| Input | `validateSymbol` allowlist (`^[A-Z0-9.\-^=]{1,12}$`) and `validateSearchQuery` (autocomplete) run on the server (authoritative) and in providers |
 | Server | Upstream timeout (10 s), per-IP rate limit, stale-cache fallback, generic error bodies, structured JSON logs |
 | Client provider | Response shape is validated; network, timeout and API errors become typed `FinanceError` codes |
 | UI | `ChartCard` renders loading, error with Retry, and empty states. `ErrorBoundary` isolates each section. `toUserMessage` maps errors to safe text |
@@ -122,6 +122,31 @@ Implemented from issue #4 without any server or provider change:
 - `RankingTable` is built on `ChartCard`, so loading, error and Retry states are shared. A company
   that failed to load stays in the table as "Unavailable". IBM is highlighted via `PRIMARY_SYMBOL`.
 - Direction is shown with ▲/▼ and +/- signs as well as colour.
+
+### Feature: ticker autocomplete
+Implemented from issue #6. It adds one server route and one provider method:
+- **Contract.** `MarketDataProvider.searchSymbols(query, signal)` returns up to 8
+  `SymbolSuggestion`s (`symbol`, `name`, optional `exchange`). The method is required, so the type
+  checker flags any provider that does not implement it. `MockMarketDataProvider` searches a small
+  fixed catalogue, so `dev:mock` autocomplete works offline (marked by the "Demo data" badge).
+- **Validation.** `normalizeSearchQuery` / `validateSearchQuery` (in `domain/metrics.ts`) are an
+  allowlist: 2 to 40 characters of letters, digits, spaces and `. , & ' - ^ =`. The server applies
+  it before calling upstream; the UI applies the same function so it never sends an unusable query.
+- **Server.** `GET /api/search?q=...` goes through the same loopback binding, method check, rate
+  limiter and generic error bodies as the other routes. `YahooMarketDataProvider.searchSymbols`
+  keeps only `EQUITY` and `ETF` results with a chartable ticker, and prefers `longname` over
+  `shortname`. `CachingMarketDataProvider` caches searches for 10 minutes (case and spacing
+  insensitive) and serves a stale list if Yahoo fails. The route needs CODEOWNERS review.
+- **Client.** `HttpMarketDataProvider` validates the response shape like every other call.
+  `useSymbolSearch(text)` waits 250 ms after the last keystroke, aborts the previous request, and
+  ignores any response that does not belong to the current query, so a slow old answer can never
+  replace a newer one. Like `useAsync`, it sets state only in async callbacks.
+- **UI.** `SymbolSelector` is an ARIA combobox: arrow keys move, Enter selects, Escape closes,
+  `aria-activedescendant` tracks the highlighted option, and a polite status message gives the
+  count. With no option highlighted, Enter still submits the typed text. If suggestions fail or are
+  empty, the field shows a short message and keeps working as a plain ticker input; the dashboard
+  is unaffected. Choosing a suggestion calls the same `onSelect` as "Show chart", so
+  `CustomCompanyPanel` is unchanged.
 
 ## Security notes
 
