@@ -9,16 +9,18 @@ interface ComparisonChartProps {
   /** Formats the X axis tick; differs per time window. */
   formatTick: (timestamp: number) => string;
   height?: number;
+  /** Decimal places on the Y axis; use 2 for raw prices, 0 for values rebased to 100. */
+  tickDecimals?: number;
 }
 
-/** Multi-line chart of series rebased to 100. Only place that imports the chart library. */
-export function ComparisonChart({ data, symbols, formatTick, height = 280 }: ComparisonChartProps) {
+/** Multi-line chart. Only place that imports the chart library. */
+export function ComparisonChart({ data, symbols, formatTick, height = 280, tickDecimals = 0 }: ComparisonChartProps) {
   return (
     <ResponsiveContainer width="100%" height={height}>
       <LineChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
         <XAxis dataKey="timestamp" tickFormatter={formatTick} minTickGap={32} />
-        <YAxis domain={['auto', 'auto']} tickFormatter={(v: number) => v.toFixed(0)} width={44} />
+        <YAxis domain={['auto', 'auto']} tickFormatter={(v: number) => v.toFixed(tickDecimals)} width={52} />
         <Tooltip
           labelFormatter={(label) => formatTick(Number(label))}
           formatter={(value) => (typeof value === 'number' ? value.toFixed(2) : String(value))}

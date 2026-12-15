@@ -42,7 +42,8 @@ caches responses and hides upstream error detail.
 Rules:
 - `src/domain` never imports React or anything from `components`, `hooks`, `services` or `server`.
 - Browser code (`src`) never imports from `server/`; `server/` never imports React.
-- Only `components/charts/ComparisonChart.tsx` imports the chart library (Recharts).
+- Only `components/charts/ComparisonChart.tsx` imports the chart library (Recharts). Panels use it
+  through `LazyComparisonChart`, which keeps Recharts out of the main bundle.
 - Components do not fetch directly. They use hooks, which use the injected provider.
 
 ## Key design decisions
@@ -100,12 +101,15 @@ base price to `BASE_PRICE` in `MockMarketDataProvider.ts` only if you want reali
 Implement `MarketDataProvider`, add tests, and select it in `src/main.tsx`. Set
 `readonly isDemo = true` if the data is synthetic.
 
-### Planned feature: chart for a user-selected company
-See `docs/pr-feature-request-example.md`. Intended shape, with no change to existing dashboards:
-- `SymbolSelector` component using `validateSymbol` for client-side feedback.
-- A new `CustomCompanyPanel` built on `ChartCard` and `useHistory(symbol, window)`.
-- One new piece of local state in `DashboardPage` (the selected symbol).
-- Server changes are not expected; `/api/history` already accepts any valid symbol.
+### Feature: chart for a user-selected company
+Implemented from `docs/pr-feature-request-example.md` without changing the existing dashboards:
+- `SymbolSelector` validates input with `validateSymbol` before anything is requested.
+- `CustomCompanyPanel` charts the raw price of one company in the dashboard's current window,
+  built on `ChartCard` and `useHistory(symbol, window)`, so loading, error and Retry states come for free.
+- `DashboardPage` holds one new piece of local state (the selected symbol).
+- `LazyComparisonChart` is the shared, code-split wrapper both panels use to draw charts.
+- No server change: `/api/history` already accepts any valid symbol. Unknown symbols return
+  `INVALID_SYMBOL`, which the panel shows as "That ticker symbol is not valid."
 
 ## Security notes
 

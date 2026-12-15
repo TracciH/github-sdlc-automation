@@ -123,3 +123,38 @@ body {
   color: #b28600;
   font-size: 13px;
 }
+
+.custom-company {
+  margin-top: 24px;
+}
+
+.custom-company h2 {
+  font-size: 16px;
+  margin: 0 0 8px;
+}
+
+.symbol-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.symbol-form input {
+  padding: 6px 10px;
+  border: 1px solid #c9ced6;
+  border-radius: 6px;
+  text-transform: uppercase;
+}
+
+.symbol-form input[aria-invalid='true'] {
+  border-color: #da1e28;
+}
+
+.field-error {
+  flex-basis: 100%;
+  margin: 0;
+  color: #da1e28;
+  font-size: 13px;
+}

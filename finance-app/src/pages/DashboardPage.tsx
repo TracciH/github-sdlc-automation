@@ -2,13 +2,16 @@ import { useState } from 'react';
 import { useMarketData } from '../services/ProviderContext';
 import { ErrorBoundary } from '../components/layout/ErrorBoundary';
 import { ComparisonPanel } from '../components/dashboard/ComparisonPanel';
+import { CustomCompanyPanel } from '../components/dashboard/CustomCompanyPanel';
 import { SummaryCard } from '../components/dashboard/SummaryCard';
+import { SymbolSelector } from '../components/dashboard/SymbolSelector';
 import { WindowTabs } from '../components/dashboard/WindowTabs';
 import { COMPANIES } from '../config/companies';
 import type { TimeWindow } from '../domain/types';
 
 export function DashboardPage() {
   const [window, setWindow] = useState<TimeWindow>('1D');
+  const [customSymbol, setCustomSymbol] = useState<string | null>(null);
   const isDemo = useMarketData().isDemo === true;
 
   return (
@@ -32,6 +35,16 @@ export function DashboardPage() {
       <ErrorBoundary>
         <ComparisonPanel window={window} />
       </ErrorBoundary>
+
+      <section className="custom-company" aria-label="Chart any company">
+        <h2>Chart any company</h2>
+        <SymbolSelector selected={customSymbol} onSelect={setCustomSymbol} onClear={() => setCustomSymbol(null)} />
+        {customSymbol && (
+          <ErrorBoundary key={customSymbol}>
+            <CustomCompanyPanel symbol={customSymbol} window={window} />
+          </ErrorBoundary>
+        )}
+      </section>
     </main>
   );
 }
